@@ -1,1 +1,131 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeghLabs Streaming App</title><style>body{font-family:system-ui;background:#07122e;color:#fff;margin:0;padding:20px}.wrap{max-width:900px;margin:auto}input,select,button{padding:12px;margin:6px 0;border-radius:10px;border:0;font-size:15px}button{background:#0ea5b7;color:#fff;font-weight:700;cursor:pointer}video{width:100%;background:#000;border-radius:16px;aspect-ratio:16/9}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}.card{background:rgba(255,255,255,.1);padding:16px;border-radius:14px;cursor:pointer}</style></head><body><div class="wrap"><h1>🎬 MeghLabs Streaming</h1><video id="player" controls playsinline></video><h3>Admin Panel — Add Movie / Live TV</h3><input id="name" placeholder="Name" style="width:38%"><input id="url" placeholder="Link (m3u8 / mp4)" style="width:38%"><select id="cat"><option>Bangla</option><option>Hindi</option><option>Live TV</option><option>Movie</option></select><button onclick="add()">Add</button><br><input id="q" placeholder="Search..." oninput="render()" style="width:100%"><div class="grid" id="grid"></div></div><script>let items=JSON.parse(localStorage.getItem('meghlabs-stream')||'[]');function save(){localStorage.setItem('meghlabs-stream',JSON.stringify(items))}function add(){const n=nameEl.value.trim(),u=urlEl.value.trim();if(!n||!u)return alert('Name and link needed');items.unshift({n,u,c:catEl.value});save();render()}const nameEl=document.getElementById('name'),urlEl=document.getElementById('url'),catEl=document.getElementById('cat');function play(u){const p=document.getElementById('player');p.src=u;p.play()}function render(){const q=document.getElementById('q').value.toLowerCase();document.getElementById('grid').innerHTML=items.filter(i=>(i.n+i.c).toLowerCase().includes(q)).map(i=>`<div class="card" onclick="play('${i.u.replace(/'/g,"\\'")}')"><b>${i.n}</b><br><small>${i.c}</small></div>`).join('')||'<p>No links yet. Add from admin panel.</p>'}render()</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MeghLabs Streaming App</title>
+<style>
+body{font-family:system-ui;background:#07122e;color:#fff;margin:0;padding:20px}
+.wrap{max-width:900px;margin:auto}
+input,select,button{padding:12px;margin:6px 4px 6px 0;border-radius:10px;border:0;font-size:15px;box-sizing:border-box}
+button{background:#0ea5b7;color:#fff;font-weight:700;cursor:pointer}
+button.ghost{background:rgba(255,255,255,.14)}
+button.on{background:#f59e0b;color:#111}
+video{width:100%;background:#000;border-radius:16px;aspect-ratio:16/9}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px}
+.card{background:rgba(255,255,255,.1);padding:16px;border-radius:14px;cursor:pointer;word-break:break-word}
+.card .del{float:right;background:#dc2626;padding:4px 10px;margin:0}
+#now{opacity:.9;min-height:22px}
+.row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🎬 MeghLabs Streaming</h1>
+<video id="player" controls playsinline></video>
+<p id="now">Nothing playing yet.</p>
+
+<h3>Admin Panel — Add Movie / Live TV</h3>
+<div class="row">
+<input id="name" placeholder="Name" style="flex:2;min-width:140px">
+<input id="url" placeholder="Link (m3u8 / mp4)" style="flex:3;min-width:180px">
+<select id="cat">
+<option>Bangla</option><option>Hindi</option><option>Live TV</option><option>Movie</option>
+</select>
+<button onclick="addItem()">Add</button>
+</div>
+
+<div class="row">
+<input id="q" placeholder="Search..." oninput="render()" style="flex:1;min-width:160px">
+<button class="ghost" onclick="exportTxt()">Export TXT</button>
+<label class="ghost" style="padding:12px;border-radius:10px;cursor:pointer;font-weight:700;background:rgba(255,255,255,.14)">Import TXT
+<input id="file" type="file" accept=".txt" style="display:none" onchange="importTxt(this)">
+</label>
+</div>
+
+<div class="row" id="filters">
+<button data-f="All" class="on" onclick="setFilter('All',this)">All</button>
+<button data-f="Bangla" class="ghost" onclick="setFilter('Bangla',this)">Bangla</button>
+<button data-f="Hindi" class="ghost" onclick="setFilter('Hindi',this)">Hindi</button>
+<button data-f="Live TV" class="ghost" onclick="setFilter('Live TV',this)">Live TV</button>
+<button data-f="Movie" class="ghost" onclick="setFilter('Movie',this)">Movie</button>
+<span id="count"></span>
+</div>
+
+<div class="grid" id="grid"></div>
+</div>
+<script>
+let items=[];
+try{items=JSON.parse(localStorage.getItem('meghlabs-stream')||'[]')}catch(e){items=[]}
+let filter='All';
+const nameEl=document.getElementById('name'),urlEl=document.getElementById('url'),catEl=document.getElementById('cat');
+function save(){localStorage.setItem('meghlabs-stream',JSON.stringify(items))}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function validUrl(u){try{const x=new URL(u);return x.protocol==='http:'||x.protocol==='https:'}catch(e){return false}}
+function addItem(){
+  const n=nameEl.value.trim(),u=urlEl.value.trim();
+  if(!n||!u)return alert('Name and link needed');
+  if(!validUrl(u))return alert('Link must start with http:// or https://');
+  if(items.some(function(i){return i.u===u}))return alert('This link is already added');
+  items.unshift({n:n,u:u,c:catEl.value});
+  nameEl.value='';urlEl.value='';
+  save();render();
+}
+function playItem(idx){
+  const i=items[idx];if(!i)return;
+  const p=document.getElementById('player');
+  p.src=i.u;
+  document.getElementById('now').textContent='▶ Now playing: '+i.n+' ('+i.c+')';
+  p.play().catch(function(){document.getElementById('now').textContent='▶ '+i.n+' — press play on the video. If it does not play, the link may be dead or need another player.'});
+}
+function delItem(idx,ev){
+  ev.stopPropagation();
+  if(!confirm('Delete "'+items[idx].n+'"?'))return;
+  items.splice(idx,1);save();render();
+}
+function setFilter(f,btn){
+  filter=f;
+  document.querySelectorAll('#filters button').forEach(function(b){b.className=b===btn?'on':'ghost'});
+  render();
+}
+function render(){
+  const q=document.getElementById('q').value.toLowerCase();
+  const shown=[];
+  items.forEach(function(i,idx){
+    if(filter!=='All'&&i.c!==filter)return;
+    if(q&&(i.n+' '+i.c).toLowerCase().indexOf(q)===-1)return;
+    shown.push({i:i,idx:idx});
+  });
+  document.getElementById('count').textContent=shown.length+' / '+items.length+' links';
+  document.getElementById('grid').innerHTML=shown.map(function(x){
+    return '<div class="card" onclick="playItem('+x.idx+')"><button class="del" onclick="delItem('+x.idx+',event)">✕</button><b>'+esc(x.i.n)+'</b><br><small>'+esc(x.i.c)+'</small></div>';
+  }).join('')||'<p>No links here yet. Add from the admin panel, or Import TXT.</p>';
+}
+function exportTxt(){
+  if(!items.length)return alert('No links to export');
+  const txt=items.map(function(i){return i.n+' | '+i.u}).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));
+  a.download='meghlabs-streaming-links.txt';a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importTxt(input){
+  const f=input.files[0];if(!f)return;
+  f.text().then(function(txt){
+    let added=0,skipped=0;
+    txt.split(/\r?\n/).forEach(function(line){
+      const p=line.split('|');
+      if(p.length<2)return;
+      const n=p[0].trim(),u=p.slice(1).join('|').trim();
+      if(!n||!validUrl(u)||items.some(function(i){return i.u===u})){skipped++;return}
+      items.push({n:n,u:u,c:'Movie'});added++;
+    });
+    save();render();
+    alert('Imported '+added+' links. Skipped '+skipped+' (duplicate or bad link).');
+    input.value='';
+  });
+}
+render();
+</script>
+</body>
+</html>
